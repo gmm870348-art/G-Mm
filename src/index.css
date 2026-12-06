@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy-950: #050d1b;
+  --color-navy-900: #071224;
+  --color-navy-800: #0d1d38;
+  --color-navy-700: #152b4f;
+
+  --color-gold-300: #f6e09c;
+  --color-gold-400: #ecc968;
+  --color-gold-500: #d4a843;
+  --color-gold-600: #b58826;
+
+  --color-cream-50: #fcfaf4;
+  --color-cream-100: #f7f3e9;
+  --color-cream-200: #eee7d6;
+  --color-cream-300: #dfd5be;
+
+  --color-pine-950: #071f17;
+  --color-pine-900: #0b2b20;
+  --color-pine-800: #0f3d2e;
+  --color-pine-700: #15523e;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  button, a, input, select, textarea {
+    outline-color: #22d3ee;
+  }
+}
+
+.tabular-nums-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.25rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

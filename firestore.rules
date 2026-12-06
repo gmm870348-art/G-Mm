@@ -1,0 +1,649 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified()
+        && request.auth.token.email != null
+        && request.auth.token.email == 'gmm870348@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStringSized(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return (val is int || val is float) && val >= 0 && val <= maxVal;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'username',
+          'mobile',
+          'email',
+          'inviteCode',
+          'referredByCode',
+          'taxReference',
+          'filerStatus',
+          'demoTodayBalance',
+          'demoInvestedBalance',
+          'demoPlanId',
+          'termsAccepted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'username',
+          'mobile',
+          'email',
+          'inviteCode',
+          'referredByCode',
+          'taxReference',
+          'filerStatus',
+          'demoTodayBalance',
+          'demoInvestedBalance',
+          'demoPlanId',
+          'termsAccepted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isStringSized(data.username, 2, 40)
+        && data.username.matches("^[a-zA-Z0-9_ .'-]+$")
+        && isStringSized(data.mobile, 7, 20)
+        && data.mobile.matches('^[0-9+() -]+$')
+        && isStringSized(data.email, 5, 120)
+        && isStringSized(data.inviteCode, 6, 16)
+        && data.inviteCode.matches('^[A-Z0-9]+$')
+        && isStringSized(data.referredByCode, 0, 16)
+        && data.referredByCode.matches('^[A-Z0-9]*$')
+        && isStringSized(data.taxReference, 0, 32)
+        && data.taxReference.matches('^[a-zA-Z0-9 -]*$')
+        && data.filerStatus in ['unrecorded', 'filer', 'non_filer']
+        && isNonNegNumber(data.demoTodayBalance, 100000000)
+        && isNonNegNumber(data.demoInvestedBalance, 100000000)
+        && data.demoPlanId in ['none', 'starter_demo', 'standard_demo', 'growth_demo']
+        && data.termsAccepted == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.uid == adminId
+        && isValidId(data.uid)
+        && isStringSized(data.email, 5, 120)
+        && isValidId(data.grantedBy)
+        && data.grantedBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'userId',
+          'username',
+          'type',
+          'amount',
+          'currency',
+          'status',
+          'method',
+          'reference',
+          'adminNote',
+          'isDemo',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'username',
+          'type',
+          'amount',
+          'currency',
+          'status',
+          'method',
+          'reference',
+          'adminNote',
+          'isDemo',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && isStringSized(data.username, 2, 40)
+        && data.username.matches("^[a-zA-Z0-9_ .'-]+$")
+        && data.type in [
+          'deposit_demo',
+          'withdraw_demo',
+          'plan_select',
+          'task_log',
+          'commission_demo',
+          'admin_adjust_demo'
+        ]
+        && isNonNegNumber(data.amount, 10000000)
+        && data.currency == 'PKR'
+        && data.status in [
+          'pending_demo',
+          'approved_demo',
+          'rejected_demo',
+          'cancelled_demo',
+          'recorded_demo'
+        ]
+        && isStringSized(data.method, 2, 50)
+        && isStringSized(data.reference, 0, 80)
+        && isStringSized(data.adminNote, 0, 200)
+        && data.isDemo == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformTask(data) {
+      return data.keys().hasAll([
+          'title',
+          'description',
+          'category',
+          'pointsLabel',
+          'active',
+          'sortOrder',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'description',
+          'category',
+          'pointsLabel',
+          'active',
+          'sortOrder',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isStringSized(data.title, 3, 80)
+        && isStringSized(data.description, 5, 280)
+        && data.category in ['onboarding', 'compliance', 'security', 'sandbox']
+        && isStringSized(data.pointsLabel, 1, 40)
+        && data.active is bool
+        && isNonNegNumber(data.sortOrder, 1000)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTaskCompletion(data, userId, taskId) {
+      return data.keys().hasAll(['userId', 'taskId', 'taskTitle', 'completedAt'])
+        && data.keys().hasOnly(['userId', 'taskId', 'taskTitle', 'completedAt'])
+        && data.userId == userId
+        && data.taskId == taskId
+        && isValidId(data.userId)
+        && isValidId(data.taskId)
+        && isStringSized(data.taskTitle, 3, 80)
+        && data.completedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+          'title',
+          'body',
+          'category',
+          'published',
+          'authorName',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'body',
+          'category',
+          'published',
+          'authorName',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isStringSized(data.title, 3, 100)
+        && isStringSized(data.body, 5, 600)
+        && data.category in ['compliance', 'platform', 'security', 'update']
+        && data.published is bool
+        && isStringSized(data.authorName, 2, 50)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamLink(data, linkId) {
+      return data.keys().hasAll([
+          'memberId',
+          'memberUsername',
+          'sponsorCode',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'memberId',
+          'memberUsername',
+          'sponsorCode',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.memberId == linkId
+        && isValidId(data.memberId)
+        && isStringSized(data.memberUsername, 2, 40)
+        && data.memberUsername.matches("^[a-zA-Z0-9_ .'-]+$")
+        && isStringSized(data.sponsorCode, 6, 16)
+        && data.sponsorCode.matches('^[A-Z0-9]+$')
+        && data.status == 'active_demo'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId} (Private PII + DEMO Wallet Balances)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().demoTodayBalance == 0
+        && incoming().demoInvestedBalance == 0
+        && incoming().demoPlanId == 'none'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().referredByCode == existing().referredByCode
+        && incoming().termsAccepted == existing().termsAccepted
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Admin DEMO balance / profile adjustment
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'demoTodayBalance',
+            'demoInvestedBalance',
+            'demoPlanId',
+            'username',
+            'mobile',
+            'taxReference',
+            'filerStatus',
+            'updatedAt'
+          ])) ||
+          // Action 2: Owner updates personal profile contact fields
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username',
+            'mobile',
+            'updatedAt'
+          ])) ||
+          // Action 3: Owner updates FBR self-recorded compliance status
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'taxReference',
+            'filerStatus',
+            'updatedAt'
+          ])) ||
+          // Action 4: Owner selects illustrative sandbox plan tier
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'demoPlanId',
+            'updatedAt'
+          ]))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Subcollection: /users/{userId}/taskCompletions/{taskId} (Master Gate)
+      match /taskCompletions/{taskId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(taskId)
+          && (isOwner(userId) || isAdmin());
+
+        allow list: if isSignedIn()
+          && isValidId(userId)
+          && (isOwner(userId) || isAdmin());
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isOwner(userId)
+          && isValidTaskCompletion(incoming(), userId, taskId)
+          && incoming().completedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/tasks/$(taskId));
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(taskId) && isAdmin();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /admins/{adminId} (Authoritative Admin Registry)
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(adminId)
+        && isValidAdminRole(incoming(), adminId)
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /transactions/{txId} (DEMO Requests & Activity Ledger)
+    // -------------------------------------------------------------------------
+    match /transactions/{txId} {
+      allow get: if isSignedIn()
+        && isValidId(txId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(txId)
+        && isValidTransaction(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Member submits pending DEMO deposit/withdrawal request
+          (incoming().userId == request.auth.uid
+            && incoming().type in ['deposit_demo', 'withdraw_demo']
+            && incoming().status == 'pending_demo'
+            && incoming().amount > 0
+            && incoming().adminNote == ''
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))) ||
+          // Action 2: Member records non-monetary sandbox plan selection or task log
+          (incoming().userId == request.auth.uid
+            && incoming().type in ['plan_select', 'task_log']
+            && incoming().status == 'recorded_demo'
+            && incoming().amount == 0
+            && incoming().adminNote == ''
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))) ||
+          // Action 3: Admin records DEMO balance adjustment or demo commission note
+          (isAdmin()
+            && incoming().type in ['admin_adjust_demo', 'commission_demo']
+            && incoming().status in ['approved_demo', 'recorded_demo']
+            && exists(/databases/$(database)/documents/users/$(incoming().userId)))
+        );
+
+      allow update: if isVerified()
+        && isValidId(txId)
+        && isValidTransaction(incoming())
+        && incoming().userId == existing().userId
+        && incoming().username == existing().username
+        && incoming().type == existing().type
+        && incoming().amount == existing().amount
+        && incoming().currency == existing().currency
+        && incoming().method == existing().method
+        && incoming().reference == existing().reference
+        && incoming().isDemo == existing().isDemo
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Member cancels their own pending DEMO request (terminal state lock)
+          (existing().userId == request.auth.uid
+            && existing().status == 'pending_demo'
+            && incoming().status == 'cancelled_demo'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 2: Admin reviews pending DEMO request or annotates entry
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(txId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /tasks/{taskId} (Admin-Managed Checklist Tasks)
+    // -------------------------------------------------------------------------
+    match /tasks/{taskId} {
+      allow get: if isSignedIn()
+        && isValidId(taskId)
+        && (existing().active == true || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.active == true || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(taskId)
+        && isValidPlatformTask(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(taskId)
+        && isValidPlatformTask(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'description',
+          'category',
+          'pointsLabel',
+          'active',
+          'sortOrder',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(taskId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /announcements/{announcementId} (Official Channel Updates)
+    // -------------------------------------------------------------------------
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn()
+        && isValidId(announcementId)
+        && (existing().published == true || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.published == true || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'body',
+          'category',
+          'published',
+          'authorName',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /teamLinks/{linkId} (Non-PII Team Sponsor Links)
+    // -------------------------------------------------------------------------
+    match /teamLinks/{linkId} {
+      allow get: if isSignedIn()
+        && isValidId(linkId)
+        && (
+          existing().memberId == request.auth.uid
+          || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+              && existing().sponsorCode == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.inviteCode)
+          || isAdmin()
+        );
+
+      allow list: if isSignedIn()
+        && (
+          resource.data.memberId == request.auth.uid
+          || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+              && resource.data.sponsorCode == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.inviteCode)
+          || isAdmin()
+        );
+
+      allow create: if isVerified()
+        && isValidId(linkId)
+        && isOwner(linkId)
+        && isValidTeamLink(incoming(), linkId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        );
+
+      allow update: if isVerified()
+        && isValidId(linkId)
+        && isValidTeamLink(incoming(), linkId)
+        && incoming().memberId == existing().memberId
+        && incoming().sponsorCode == existing().sponsorCode
+        && incoming().status == existing().status
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(linkId) && incoming().diff(existing()).affectedKeys().hasOnly(['memberUsername', 'updatedAt']))
+          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['memberUsername', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /settings/{settingId} (Admin-Managed Public App Settings)
+    // -------------------------------------------------------------------------
+    function isValidWhatsAppUrl(val) {
+      return val is string
+        && val.size() <= 240
+        && (
+          val == ''
+          || val.matches('^https://(www\\.)?whatsapp\\.com/[a-zA-Z0-9_/?=&.%\\-]+$')
+          || val.matches('^https://chat\\.whatsapp\\.com/[a-zA-Z0-9_/?=&.%\\-]+$')
+          || val.matches('^https://wa\\.me/[a-zA-Z0-9_/?=&.%+\\-]+$')
+        );
+    }
+
+    function isValidChannelSettings(data) {
+      return data.keys().hasAll([
+          'channelName',
+          'channelDescription',
+          'whatsappChannelUrl',
+          'whatsappSupportUrl',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'channelName',
+          'channelDescription',
+          'whatsappChannelUrl',
+          'whatsappSupportUrl',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && isStringSized(data.channelName, 2, 80)
+        && isStringSized(data.channelDescription, 0, 280)
+        && isValidWhatsAppUrl(data.whatsappChannelUrl)
+        && isValidWhatsAppUrl(data.whatsappSupportUrl)
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && settingId == 'channel';
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(settingId)
+        && settingId == 'channel'
+        && isValidChannelSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(settingId)
+        && settingId == 'channel'
+        && isValidChannelSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'channelName',
+          'channelDescription',
+          'whatsappChannelUrl',
+          'whatsappSupportUrl',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(settingId) && settingId == 'channel' && isAdmin();
+    }
+  }
+}

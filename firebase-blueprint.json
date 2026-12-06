@@ -1,0 +1,537 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private member account profile and strictly labeled DEMO wallet balances. Contains PII (email, mobile) isolated to owner and admin reads.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Member display username.",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_ .'\\-]+$"
+        },
+        "mobile": {
+          "type": "string",
+          "description": "Member mobile phone number (private PII).",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\-() ]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address (private PII).",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Member personal reference code for demo team linking.",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "referredByCode": {
+          "type": "string",
+          "description": "Optional sponsor invite code entered at registration.",
+          "minLength": 0,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]*$"
+        },
+        "taxReference": {
+          "type": "string",
+          "description": "Optional user-recorded FBR NTN or compliance reference.",
+          "minLength": 0,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9\\- ]*$"
+        },
+        "filerStatus": {
+          "type": "string",
+          "description": "Self-recorded tax filer status for personal tracking.",
+          "enum": ["unrecorded", "filer", "non_filer"]
+        },
+        "demoTodayBalance": {
+          "type": "number",
+          "description": "DEMO available balance in PKR. Strictly zero on self-registration; only modified by authorized admins."
+        },
+        "demoInvestedBalance": {
+          "type": "number",
+          "description": "DEMO allocated balance in PKR. Strictly zero on self-registration; only modified by authorized admins."
+        },
+        "demoPlanId": {
+          "type": "string",
+          "description": "Selected illustrative sandbox plan tier.",
+          "enum": ["none", "starter_demo", "standard_demo", "growth_demo"]
+        },
+        "termsAccepted": {
+          "type": "boolean",
+          "description": "Indicates the user accepted the Terms and Financial Safety Disclaimer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "mobile",
+        "email",
+        "inviteCode",
+        "referredByCode",
+        "taxReference",
+        "filerStatus",
+        "demoTodayBalance",
+        "demoInvestedBalance",
+        "demoPlanId",
+        "termsAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authoritative admin registry record granting RBAC admin permissions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the administrator.",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "grantedBy": {
+          "type": "string",
+          "description": "UID of the admin who granted access.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "DemoTransaction": {
+      "title": "DemoTransaction",
+      "description": "Transparent DEMO transaction, deposit request, withdrawal request, or activity audit entry. Always marked isDemo=true.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Owner username snapshot for ledger display.",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_ .'\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "description": "Category of the demo entry.",
+          "enum": [
+            "deposit_demo",
+            "withdraw_demo",
+            "plan_select",
+            "task_log",
+            "commission_demo",
+            "admin_adjust_demo"
+          ]
+        },
+        "amount": {
+          "type": "number",
+          "description": "DEMO numeric amount in PKR (0 to 10,000,000)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Display currency code.",
+          "enum": ["PKR"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the demo entry.",
+          "enum": [
+            "pending_demo",
+            "approved_demo",
+            "rejected_demo",
+            "cancelled_demo",
+            "recorded_demo"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "description": "Sandbox channel or source description.",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "reference": {
+          "type": "string",
+          "description": "User note or sandbox reference identifier.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Administrator review note (empty on user creation).",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "Mandatory safety flag always equal to true."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "username",
+        "type",
+        "amount",
+        "currency",
+        "status",
+        "method",
+        "reference",
+        "adminNote",
+        "isDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlatformTask": {
+      "title": "PlatformTask",
+      "description": "Transparent onboarding, security, or compliance checklist item managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Short task heading.",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "description": "Clear instructions for completing the checklist item.",
+          "minLength": 5,
+          "maxLength": 280
+        },
+        "category": {
+          "type": "string",
+          "description": "Task category.",
+          "enum": ["onboarding", "compliance", "security", "sandbox"]
+        },
+        "pointsLabel": {
+          "type": "string",
+          "description": "Non-monetary badge text such as 'Checklist Step' or 'DEMO Milestone'.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the task is visible to standard members."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display ordering index (0-1000)."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Admin UID who created the task.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "pointsLabel",
+        "active",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TaskCompletion": {
+      "title": "TaskCompletion",
+      "description": "Record that a member completed a specific checklist task. Nested under /users/{userId}/taskCompletions/{taskId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Referenced PlatformTask document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "taskTitle": {
+          "type": "string",
+          "description": "Snapshot title of the completed checklist task.",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when completed."
+        }
+      },
+      "required": ["userId", "taskId", "taskTitle", "completedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official channel update or compliance announcement managed by administrators.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Announcement headline.",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "body": {
+          "type": "string",
+          "description": "Announcement content body.",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "description": "Topic category.",
+          "enum": ["compliance", "platform", "security", "update"]
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether visible to standard members."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display label of publishing admin or team.",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Admin UID who published the announcement.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "category",
+        "published",
+        "authorName",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeamLink": {
+      "title": "TeamLink",
+      "description": "Non-PII team directory link allowing sponsors to see linked member usernames without exposing email, mobile, or balances.",
+      "type": "object",
+      "properties": {
+        "memberId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the linked member matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUsername": {
+          "type": "string",
+          "description": "Non-PII display username of the linked member.",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_ .'\\-]+$"
+        },
+        "sponsorCode": {
+          "type": "string",
+          "description": "Invite code of the sponsoring account.",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Link status.",
+          "enum": ["active_demo"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "memberId",
+        "memberUsername",
+        "sponsorCode",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChannelSettings": {
+      "title": "ChannelSettings",
+      "description": "Admin-managed WhatsApp Channel and optional WhatsApp support links.",
+      "type": "object",
+      "properties": {
+        "channelName": {
+          "type": "string",
+          "description": "Display name of the official WhatsApp channel.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "channelDescription": {
+          "type": "string",
+          "description": "Short summary shown on the Official Channel page.",
+          "minLength": 0,
+          "maxLength": 280
+        },
+        "whatsappChannelUrl": {
+          "type": "string",
+          "description": "Official HTTPS WhatsApp channel or group URL (whatsapp.com, chat.whatsapp.com, or wa.me).",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "whatsappSupportUrl": {
+          "type": "string",
+          "description": "Optional HTTPS admin WhatsApp contact URL (wa.me or whatsapp.com).",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Admin UID who last updated the channel links.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "channelName",
+        "channelDescription",
+        "whatsappChannelUrl",
+        "whatsappSupportUrl",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles and DEMO wallet balances (owner/admin access only)."
+    },
+    "/users/{userId}/taskCompletions/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskCompletion" },
+      "description": "Per-user completed checklist task records guarded by parent UserProfile and PlatformTask existence."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Authoritative admin authorization documents."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/DemoTransaction" },
+      "description": "DEMO deposit requests, withdrawal requests, plan selections, task logs, and admin audit entries."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlatformTask" },
+      "description": "Admin-managed onboarding, security, and compliance checklist tasks."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Admin-managed official channel updates and compliance announcements."
+    },
+    "/teamLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/TeamLink" },
+      "description": "Non-PII sponsor-member link records for transparent team directory display."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ChannelSettings" },
+      "description": "Admin-managed app settings (document ID 'channel' holds official WhatsApp channel links)."
+    }
+  }
+}

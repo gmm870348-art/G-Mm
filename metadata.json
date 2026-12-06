@@ -1,0 +1,8 @@
+{
+  "name": "Crestline Vault",
+  "description": "Responsive mobile-first account portal with Firebase Authentication, Firestore user profiles, transparent DEMO wallet ledger, service directory, and role-gated admin console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
